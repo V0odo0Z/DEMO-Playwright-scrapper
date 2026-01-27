@@ -1,0 +1,81 @@
+'''
+Demo of an scrapper that searches for junior job offers at INDRA using Playwright (Python).
+Shows how to extract job title and URL, and filter by keywords.
+'''
+import time
+from playwright.sync_api import sync_playwright
+#----- Global variables -----
+UI = False # Headless mode (can be changed to True or False to show the browser during the scrapping or not)
+keywords = ["junior","entry-level","starter"] #Keywords to filter
+url_indra = "https://careers.indragroup.com/search?locale=en_US" #URL of the job offers page selected
+
+#Function to execute the desired functions
+def main():
+    inicio = time.perf_counter()
+
+    print("Iniciando automatización con Playwright...") #User feedback (Initializing Playwright automation...)
+    
+    indra() #Call to the desired function(s)
+    
+    final = time.perf_counter()
+    
+    print(f"Automatización finalizada en {final - inicio:0.4f} segundos.") #User feedback (Automation finished in X seconds)
+
+#Function to scrape at INDRA's page
+def indra():
+    print ("Iniciando busqueda en INDRA...") #User feedback (Starting search at INDRA...)
+    with sync_playwright() as p:
+        #Launching the browser (firefox) and navigating to the job offers page. Waiting for full load.
+        browser=p.firefox.launch(headless = UI)
+        page = browser.new_page()
+        page.goto(url_indra)
+        page.wait_for_load_state("networkidle")
+        print("Página cargada.") #User feedback (Page loaded.)
+
+        #Locating the search box, entering "junior" as serach term and clicking the search button
+        buscador = page.locator("input.keywordsearch-q.columnized-search")
+        buscador.fill("junior")
+        page.locator("input.btn.keywordsearch-button").click()
+        
+        page.wait_for_load_state("networkidle") #Waiting for the results page to load
+        ofertas = page.locator("span.jobTitle.hidden-phone a.jobTitle-link") #Locating the desired elements
+        
+        print("----- Ofertas encontradas: "+str(len(ofertas.all()))+" -----") #User feedback (Offers found: X)
+        print()
+        
+        #Console printing all offers found (title + URL)
+        for item in ofertas.all():
+            print(item.text_content() + " --> https://careers.indragroup.com"+item.get_attribute("href"))
+
+        print()
+
+        ofertas_junior(ofertas, "https://careers.indragroup.com") #Call to the function that filters and prints the junior offers
+        
+        browser.close()
+        print("Navegador cerrado.")#User feedback (Browser closed.)
+        print()
+
+
+
+#Function that filters and prints the junior offers. Two variables: the list to filter (obligatory) and the base part of the URL to add to the href if needed (optional)
+def ofertas_junior(lista_ofertas, url = None):
+
+    ofertas_JUNIOR = [] #Initializing the list to store the junior offers found
+    
+    #Loop that looks for keywords in each offer's text content and, if one of the keywords is found, adds the offer to the junior offers list
+    for oferta in lista_ofertas.all():
+        if any(k in oferta.text_content().lower() for k in keywords):
+            if(url == None): #If no base URL is provided, just add the href
+                ofertas_JUNIOR.append(oferta.text_content() + " --> Link: "+oferta.get_attribute("href"))
+            else: #If a base URL is provided, add it to the href to form the complete URL
+                ofertas_JUNIOR.append(oferta.text_content() + " --> Link: "+url+oferta.get_attribute("href"))
+
+    print("--------- OFERTAS JUNIOR --------- "+"("+str(len(ofertas_JUNIOR))+")") #User feedback (---- JUNIOR OFFERS ---- (X number of offers found))
+    
+    #Loop that prints all the junior offers found
+    for i in ofertas_JUNIOR:
+        print(i)
+
+#"Launcher" of the script
+if __name__ == "__main__":
+    main()
